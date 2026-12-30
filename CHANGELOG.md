@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
 ### Added
-- **`aws eks sync`** — discovers EKS clusters across every SSO account, probes each of your roles against each cluster with a `SelfSubjectAccessReview` (admin / read / limited / denied / unreachable), and writes one kubeconfig context per cluster using the strongest working role. Managed entries carry a `cloudctx` extension so hand-made contexts are never touched; unreachable clusters keep their existing context; `--dry-run` shows the access table only. New `eks_regions` org config.
-- **`azure aks sync`** — the same for AKS: lists clusters in every enabled subscription (or `--subscription`), fetches user credentials, probes your access (admin / read / limited / denied / no-credentials / unreachable), and writes contexts. Entra ID clusters authenticate via `kubelogin --login azurecli`; local-account clusters embed the returned credentials. Existing `az aks get-credentials` contexts for the same server are adopted.
+- **`aws eks sync`** — discovers EKS clusters across every SSO account (and `--org all`), probes each of your roles against each cluster with a `SelfSubjectAccessReview` (admin / read / limited / denied / unreachable), and writes one kubeconfig context per cluster using the strongest working role (`aws eks get-token` with the matching `aws sync` profile). Regions from `--region`, `eks_regions` org config, or the org's default region.
+- **`azure aks sync`** — the same for AKS across every enabled subscription (or `--subscription`), with one result per cluster (admin / read / limited / denied / no-credentials / unreachable). Entra ID clusters authenticate via `kubelogin --login azurecli`; local-account clusters embed the returned credentials. Warns if Azure's kubelogin is missing, or if the unrelated `int128/kubelogin` from homebrew-core is on PATH.
+- **Context naming** — EKS contexts are `<cluster>`, AKS contexts `<subscription>/<cluster>`; flip either with `--prefix` or `eks_context_prefix` / `aks_context_prefix` config.
+- **Safe kubeconfig merge** — managed entries carry a `cloudctx` extension scoped by cloud and org; existing contexts for the same API server (e.g. from `aws eks update-kubeconfig` / `az aks get-credentials`) are adopted and renamed if needed, keeping namespace and current-context; unreachable clusters keep their context; timestamped backups (newest 5) and no write when nothing changed. `--dry-run` shows the access table only.
+
+### Changed
+- Requires Go 1.25 to build from source (AWS SDK v2 upgrade).
 
 ## [0.5.1] - 2026-07-07
 
