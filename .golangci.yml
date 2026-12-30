@@ -1,23 +1,43 @@
+version: "2"
 linters:
-  enable:
-    - errcheck
-    - gosimple
-    - govet
-    - ineffassign
-    - staticcheck
-    - unused
-
-linters-settings:
-  errcheck:
-    exclude-functions:
-      - (github.com/pterm/pterm.SpinnerPrinter).Stop
-      - (github.com/pterm/pterm.TablePrinter).Render
-      - (*gopkg.in/ini.v1.Section).NewKey
-      - (*gopkg.in/ini.v1.Section).DeleteKey
-
-issues:
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - errcheck
-
+  settings:
+    staticcheck:
+      checks:
+        # v2 defaults, plus -ST1005: CLI errors are shown to users as sentences
+        # ("Azure CLI not found. Install it with: ..."), so capitals and punctuation are fine.
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1005
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+    errcheck:
+      exclude-functions:
+        - (github.com/pterm/pterm.SpinnerPrinter).Stop
+        - (github.com/pterm/pterm.TablePrinter).Render
+        - (*gopkg.in/ini.v1.Section).NewKey
+        - (*gopkg.in/ini.v1.Section).DeleteKey
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters:
+          - errcheck
+        path: _test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
