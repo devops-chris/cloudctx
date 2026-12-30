@@ -36,45 +36,9 @@ func init() {
 }
 
 func runAWSSync(cmd *cobra.Command, args []string) error {
-	orgs := cfg.AWSOrgs()
-	if len(orgs) == 0 {
-		fmt.Println(ui.Error("No AWS organization configured"))
-		fmt.Println()
-		fmt.Println(ui.Info("Configure it in ~/.config/cloudctx/config.yaml:"))
-		fmt.Println()
-		fmt.Println(ui.Cyan("  aws:"))
-		fmt.Println(ui.Cyan("    sso_start_url: https://your-org.awsapps.com/start"))
-		fmt.Println(ui.Cyan("    sso_region: us-east-1"))
-		fmt.Println()
-		fmt.Println(ui.Subtle("Or add aws.organizations for multi-org."))
-		return nil
-	}
-
-	// Resolve which org(s) to sync
-	var toSync []string
-	if awsOrg == "all" {
-		for k := range orgs {
-			toSync = append(toSync, k)
-		}
-	} else if awsOrg != "" {
-		if _, ok := orgs[awsOrg]; !ok {
-			names := make([]string, 0, len(orgs))
-			for k := range orgs {
-				names = append(names, k)
-			}
-			sort.Strings(names)
-			fmt.Println(ui.Errorf("Unknown organization %q", awsOrg))
-			fmt.Println(ui.Subtlef("Known orgs: %s (check aws.organizations in config)", strings.Join(names, ", ")))
-			return nil
-		}
-		toSync = []string{awsOrg}
-	} else {
-		def := cfg.AWSDefaultOrg()
-		if def == "" {
-			fmt.Println(ui.Error("No default organization; use --org <name> or --org all"))
-			return nil
-		}
-		toSync = []string{def}
+	toSync, err := resolveAWSOrgs()
+	if err != nil || len(toSync) == 0 {
+		return err
 	}
 
 	var failed []string
@@ -116,4 +80,50 @@ func runAWSSync(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Println(ui.Subtle("Run 'cloudctx aws' to select a profile"))
 	return nil
+}
+
+// resolveAWSOrgs returns the org keys selected by --org (one, all, or the default).
+// It prints guidance and returns an empty slice when nothing can be selected.
+func resolveAWSOrgs() ([]string, error) {
+	orgs := cfg.AWSOrgs()
+	if len(orgs) == 0 {
+		fmt.Println(ui.Error("No AWS organization configured"))
+		fmt.Println()
+		fmt.Println(ui.Info("Configure it in ~/.config/cloudctx/config.yaml:"))
+		fmt.Println()
+		fmt.Println(ui.Cyan("  aws:"))
+		fmt.Println(ui.Cyan("    sso_start_url: https://your-org.awsapps.com/start"))
+		fmt.Println(ui.Cyan("    sso_region: us-east-1"))
+		fmt.Println()
+		fmt.Println(ui.Subtle("Or add aws.organizations for multi-org."))
+		return nil, nil
+	}
+
+	// Resolve which org(s) to sync
+	var toSync []string
+	if awsOrg == "all" {
+		for k := range orgs {
+			toSync = append(toSync, k)
+		}
+	} else if awsOrg != "" {
+		if _, ok := orgs[awsOrg]; !ok {
+			names := make([]string, 0, len(orgs))
+			for k := range orgs {
+				names = append(names, k)
+			}
+			sort.Strings(names)
+			fmt.Println(ui.Errorf("Unknown organization %q", awsOrg))
+			fmt.Println(ui.Subtlef("Known orgs: %s (check aws.organizations in config)", strings.Join(names, ", ")))
+			return nil, nil
+		}
+		toSync = []string{awsOrg}
+	} else {
+		def := cfg.AWSDefaultOrg()
+		if def == "" {
+			fmt.Println(ui.Error("No default organization; use --org <name> or --org all"))
+			return nil, nil
+		}
+		toSync = []string{def}
+	}
+	return toSync, nil
 }

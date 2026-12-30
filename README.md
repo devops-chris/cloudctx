@@ -73,6 +73,7 @@ ctx azure login         # Authenticate (opens browser)
 ctx azure               # Interactive subscription picker
 ctx azure my-sub        # Switch to subscription matching "my-sub"
 ctx azure -l            # List all subscriptions
+ctx azure aks sync      # Sync AKS clusters into ~/.kube/config
 ```
 
 ### Shortcuts (default provider)
@@ -103,12 +104,67 @@ ctx aws list              # List profiles (or: ctx aws -l)
 ctx aws current           # Show current (or: ctx aws -c)
 ctx aws login             # SSO login
 ctx aws sync              # Sync from SSO
+ctx aws eks sync          # Sync EKS clusters into ~/.kube/config
 ctx aws whoami            # Show identity
 ctx aws init              # Configure SSO (first time)
 ctx aws org add [name]    # Add another AWS org (e.g. second SSO portal)
 ```
 
 **Multi-org:** If you have more than one AWS organization (e.g. work and personal SSO), add each with `ctx aws org add`, then use `--org` with login/sync: `ctx aws login --org work`, `ctx aws sync --org all`. List and picker show all profiles from all orgs. Rename an org (e.g. `default` → `work`) with **`ctx aws org rename default work`**.
+
+### Kubernetes (kubeconfig sync)
+
+cloudctx turns your cloud logins into ready-to-use contexts: CLI profiles, subscriptions, and
+kubeconfig entries for the clusters you can actually reach. It doesn't switch Kubernetes contexts;
+use kubectx (or `kubectl config use-context`) for that.
+
+#### EKS
+
+```bash
+ctx aws eks sync                    # Discover clusters, test your roles, write contexts
+ctx aws eks sync --dry-run          # Show the access table without touching kubeconfig
+ctx aws eks sync --region us-east-1 --region us-west-2
+```
+
+`eks sync` uses your SSO login to list EKS clusters in every account, then asks each cluster
+what each of your roles in that account can do (`admin`, `read`, `limited`, `denied`, or
+`unreachable` for private endpoints when you're off VPN). It writes one context per cluster
+to `~/.kube/config`, named after the cluster, using the strongest role that works. An existing
+context with the same name is adopted if it points at the same API server (e.g. ones made by
+`aws eks update-kubeconfig --alias`); otherwise that cluster is skipped.
+Auth runs `aws eks get-token` with the matching `ctx aws sync` profile, so run `ctx aws sync` first.
+
+After that, only entries cloudctx manages (marked with a `cloudctx` extension) are replaced or removed;
+contexts for clusters that were unreachable this run are kept, and the previous file is saved to
+`~/.kube/config.cloudctx.<timestamp>.bak` (newest 5 kept; nothing is written if nothing changed). Regions come from `--region`, else `eks_regions` on the org in
+config, else the org's `default_region`.
+
+#### AKS
+
+```bash
+ctx azure aks sync                          # every enabled subscription
+ctx azure aks sync --subscription my-sub    # just one (name or ID)
+ctx azure aks sync --dry-run
+```
+
+Uses your `az login`: lists AKS clusters per subscription, fetches each cluster's user kubeconfig
+(like `az aks get-credentials`), then probes your access the same way as EKS. Azure gives you a
+single identity, so it's one result per cluster; `no-credentials` means Azure refused
+`listClusterUserCredential` (no *Cluster User* role). Entra ID clusters authenticate with
+`kubelogin get-token --login azurecli` (`brew install Azure/kubelogin/kubelogin`); local-account
+clusters get the returned credentials embedded, as `az aks get-credentials` does. Naming, adoption,
+and the backup work as for EKS, and EKS and AKS syncs never touch each other's contexts.
+
+**Context names:** AKS contexts are `<subscription>/<cluster>` (e.g. `wmt-prod/eus-prod`), since AKS
+names are only unique per resource group; EKS contexts are the bare cluster name. Flip either with
+`--prefix` / `--prefix=false`, or in config (`azure.aks_context_prefix`, `aws.organizations.<org>.eks_context_prefix`).
+An existing context under the bare cluster name for the same server is adopted and renamed, keeping
+its namespace and current-context.
+
+Install Azure's kubelogin with `brew install Azure/kubelogin/kubelogin` — **not** `brew install kubelogin`,
+which is an unrelated OIDC plugin (int128/kubelogin); `aks sync` warns if it finds the wrong one.
+
+Both commands accept `--dry-run`, `--timeout` (per-request probe timeout, default 5s), `--prefix`, and `--kubeconfig`.
 
 Filter options:
 ```bash
@@ -213,6 +269,7 @@ aws:
   sso_start_url: https://your-org.awsapps.com/start
   sso_region: us-east-1
   default_region: us-east-1
+  eks_regions: [us-east-1, us-west-2]   # optional; regions 'aws eks sync' scans
 
 azure:
   default_location: eastus

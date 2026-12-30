@@ -221,3 +221,23 @@ func (p *Provider) verifyAzureCLI() error {
 	return nil
 }
 
+
+// Subscriptions returns the enabled subscriptions from 'az account list', including tenant IDs.
+func (p *Provider) Subscriptions() ([]Subscription, error) {
+	output, err := exec.Command("az", "account", "list", "--output", "json").Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list subscriptions (try 'cloudctx azure login'): %w", err)
+	}
+	var subs []Subscription
+	if err := json.Unmarshal(output, &subs); err != nil {
+		return nil, fmt.Errorf("failed to parse subscriptions: %w", err)
+	}
+	enabled := subs[:0]
+	for _, s := range subs {
+		if s.State == "Enabled" {
+			enabled = append(enabled, s)
+		}
+	}
+	sort.Slice(enabled, func(i, j int) bool { return enabled[i].Name < enabled[j].Name })
+	return enabled, nil
+}

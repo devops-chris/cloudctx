@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`aws eks sync`** — discovers EKS clusters across every SSO account, probes each of your roles against each cluster with a `SelfSubjectAccessReview` (admin / read / limited / denied / unreachable), and writes one kubeconfig context per cluster using the strongest working role. Managed entries carry a `cloudctx` extension so hand-made contexts are never touched; unreachable clusters keep their existing context; `--dry-run` shows the access table only. New `eks_regions` org config.
+- **`azure aks sync`** — the same for AKS: lists clusters in every enabled subscription (or `--subscription`), fetches user credentials, probes your access (admin / read / limited / denied / no-credentials / unreachable), and writes contexts. Entra ID clusters authenticate via `kubelogin --login azurecli`; local-account clusters embed the returned credentials. Existing `az aks get-credentials` contexts for the same server are adopted.
+
 ## [0.5.1] - 2026-07-07
 
 ### Added
