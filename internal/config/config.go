@@ -25,14 +25,20 @@ type AWSOrgConfig struct {
 	SSOStartURL   string `mapstructure:"sso_start_url" yaml:"sso_start_url"`
 	SSORegion     string `mapstructure:"sso_region" yaml:"sso_region"`
 	DefaultRegion string `mapstructure:"default_region" yaml:"default_region"`
+	// EKSRegions are scanned by 'aws eks sync' (default: DefaultRegion).
+	EKSRegions []string `mapstructure:"eks_regions" yaml:"eks_regions,omitempty"`
+	// EKSContextPrefix names contexts <account>/<cluster> instead of <cluster> (default false).
+	EKSContextPrefix *bool `mapstructure:"eks_context_prefix" yaml:"eks_context_prefix,omitempty"`
 }
 
 // AWSConfig holds AWS-specific configuration
 type AWSConfig struct {
 	// Legacy single-org (used when organizations is not set)
-	SSOStartURL   string `mapstructure:"sso_start_url" yaml:"sso_start_url,omitempty"`
-	SSORegion     string `mapstructure:"sso_region" yaml:"sso_region,omitempty"`
-	DefaultRegion string `mapstructure:"default_region" yaml:"default_region,omitempty"`
+	SSOStartURL      string   `mapstructure:"sso_start_url" yaml:"sso_start_url,omitempty"`
+	SSORegion        string   `mapstructure:"sso_region" yaml:"sso_region,omitempty"`
+	DefaultRegion    string   `mapstructure:"default_region" yaml:"default_region,omitempty"`
+	EKSRegions       []string `mapstructure:"eks_regions" yaml:"eks_regions,omitempty"`
+	EKSContextPrefix *bool    `mapstructure:"eks_context_prefix" yaml:"eks_context_prefix,omitempty"`
 
 	// Multi-org: named organizations (key = org name, e.g. "work", "personal")
 	Organizations map[string]AWSOrgConfig `mapstructure:"organizations" yaml:"organizations,omitempty"`
@@ -45,6 +51,8 @@ type AWSConfig struct {
 type AzureConfig struct {
 	// DefaultLocation is the default Azure location/region
 	DefaultLocation string `mapstructure:"default_location" yaml:"default_location"`
+	// AKSContextPrefix names contexts <subscription>/<cluster> instead of <cluster> (default true).
+	AKSContextPrefix *bool `mapstructure:"aks_context_prefix" yaml:"aks_context_prefix,omitempty"`
 }
 
 // DefaultConfig returns the default configuration
@@ -139,9 +147,11 @@ func (c *Config) AWSOrgs() map[string]AWSOrgConfig {
 	if c.AWS.SSOStartURL != "" {
 		return map[string]AWSOrgConfig{
 			"default": {
-				SSOStartURL:   c.AWS.SSOStartURL,
-				SSORegion:     c.AWS.SSORegion,
-				DefaultRegion: c.AWS.DefaultRegion,
+				SSOStartURL:      c.AWS.SSOStartURL,
+				SSORegion:        c.AWS.SSORegion,
+				DefaultRegion:    c.AWS.DefaultRegion,
+				EKSRegions:       c.AWS.EKSRegions,
+				EKSContextPrefix: c.AWS.EKSContextPrefix,
 			},
 		}
 	}
@@ -169,4 +179,3 @@ func (c *Config) AWSDefaultOrg() string {
 	}
 	return ""
 }
-
